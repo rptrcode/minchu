@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ImageView — Local Image Viewer</title>
+  <link rel="stylesheet" href="/static/css/styles.css?v=7" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-sidebar-toggle" class="icon-btn" aria-label="Toggle sidebar" title="Show / Hide Sidebar">☰</button>
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-name">ImageView</span>
+        </div>
+        <span id="image-count-badge" class="pill-badge">0 images</span>
+      </div>
+
+      <div class="topbar-center">
+        <div class="search-wrap">
+          <input id="search-input" type="search" placeholder="Search filename or path…" autocomplete="off" />
+        </div>
+        <div class="view-switcher" role="tablist" aria-label="View mode">
+          <button id="btn-view-grid" class="seg-btn active" data-view="grid" title="Grid view">Grid</button>
+          <button id="btn-view-carousel" class="seg-btn" data-view="carousel" title="Carousel view">Carousel</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-open-shuffle" class="btn btn-secondary" title="Shuffle &amp; Slideshow options">🔀 Shuffle / Slide</button>
+        <button id="btn-open-move" class="btn btn-secondary" title="Move tagged images to folders">Move by Tag</button>
+        <button id="btn-open-trash" class="btn btn-danger-outline" title="Review & apply marked deletes">
+          Trash <span id="marked-count-badge" class="count-chip">0</span>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" title="Folder settings & Mobile URL">⚙</button>
+      </div>
+    </header>
+
+    <div id="workspace" class="workspace">
+      <!-- Sidebar Backdrop (mobile) -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+      <!-- Sidebar: Folders, Filters, Tag Management -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-toolbar">
+          <button id="btn-sidebar-dock" class="text-btn" title="Move sidebar to left or right">⇄ Move Right</button>
+          <button id="btn-sidebar-close" class="text-btn" title="Hide sidebar">Hide ✕</button>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-header">
+            <h3>Library</h3>
+            <button id="btn-rescan" class="text-btn" title="Rescan disk">↻ Rescan</button>
+          </div>
+          <div id="current-root-label" class="root-path-label" title="">No folder set</div>
+          <div class="filter-row">
+            <select id="sort-select" class="select-input" aria-label="Sort images">
+              <option value="name_asc">Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="date_desc">Newest first</option>
+              <option value="date_asc">Oldest first</option>
+              <option value="size_desc">Largest first</option>
+              <option value="size_asc">Smallest first</option>
+              <option value="shuffle">Shuffled (Random)</option>
+            </select>
+          </div>
+          <div class="filter-chips">
+            <button class="filter-chip active" data-marked="all">All</button>
+            <button class="filter-chip" data-marked="unmarked">Active</button>
+            <button class="filter-chip" data-marked="marked">Marked Delete</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-header">
+            <h3>Folders</h3>
+            <div class="folder-header-controls">
+              <button id="btn-folder-collapse-all" class="text-btn" title="Collapse or expand all folders">Collapse All</button>
+              <div class="mini-switcher" role="group" aria-label="Folder view mode">
+                <button id="btn-folder-tree" class="mini-seg active" data-folder-view="tree" title="Nested folder tree">Tree</button>
+                <button id="btn-folder-flat" class="mini-seg" data-folder-view="flat" title="Flat directory list">Flat</button>
+              </div>
+              <label class="toggle-inline" title="Include images from subfolders">
+                <input id="chk-recursive" type="checkbox" checked />
+                <span>Sub</span>
+              </label>
+            </div>
+          </div>
+          <ul id="folder-list" class="nav-list"></ul>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-header">
+            <h3>Tags</h3>
+          </div>
+          <form id="new-tag-form" class="inline-form">
+            <input id="new-tag-input" type="text" placeholder="Create new tag…" maxlength="80" required />
+            <button type="submit" class="btn btn-primary btn-sm">+</button>
+          </form>
+          <ul id="tag-list" class="nav-list"></ul>
+        </div>
+      </aside>
+
+      <!-- Drag Handle to Resize Sidebar (desktop) -->
+      <div id="sidebar-resizer" class="sidebar-resizer" title="Drag to resize sidebar"></div>
+
+      <!-- Main Content Area -->
+      <main class="main-content">
+        <!-- Empty / Setup State -->
+        <section id="empty-state" class="empty-state hidden">
+          <div class="empty-card">
+            <h2 id="empty-title">Welcome to ImageView</h2>
+            <p id="empty-desc">Choose a local folder containing images to get started.</p>
+            <button id="btn-empty-settings" class="btn btn-primary">Set Image Folder</button>
+          </div>
+        </section>
+
+        <!-- Grid View -->
+        <section id="grid-view" class="grid-view"></section>
+        <nav id="grid-pager" class="grid-pager hidden" aria-label="Pagination">
+          <div class="pager-info">
+            <span id="grid-pager-status" class="muted"></span>
+            <select id="page-size-select" class="select-input select-sm" aria-label="Images per page">
+              <option value="12">12 / page</option>
+              <option value="24">24 / page</option>
+              <option value="48" selected>48 / page</option>
+              <option value="96">96 / page</option>
+            </select>
+          </div>
+          <div id="pager-controls" class="pager-controls"></div>
+        </nav>
+
+        <!-- Carousel View -->
+        <section id="carousel-view" class="carousel-view hidden">
+          <div class="carousel-stage">
+            <button id="carousel-prev" class="nav-arrow prev" aria-label="Previous image">‹</button>
+            <div id="carousel-img-wrap" class="carousel-img-wrap">
+              <img id="carousel-img" alt="" />
+            </div>
+            <button id="carousel-next" class="nav-arrow next" aria-label="Next image">›</button>
+            <div class="carousel-overlay-top">
+              <span id="carousel-counter" class="pill-badge">1 / 1</span>
+              <span id="carousel-filename" class="carousel-filename"></span>
+              <div class="slideshow-inline">
+                <button id="carousel-slide-toggle" class="btn btn-secondary btn-sm" title="Play / Pause Slideshow (Space)">▶ Play</button>
+                <input id="carousel-slide-timer" class="timer-slider" type="range" min="1" max="30" step="1" value="4" title="Slideshow timer (seconds)" />
+                <span id="carousel-slide-timer-label" class="timer-label">4s</span>
+                <button id="carousel-reshuffle-btn" class="btn btn-secondary btn-sm" title="Shuffle options / Reshuffle">🔀</button>
+              </div>
+              <button id="carousel-fullscreen-btn" class="btn btn-secondary btn-sm" title="Open Fullscreen (F)">⛶ Fullscreen</button>
+            </div>
+          </div>
+
+          <div class="carousel-controls-bar">
+            <div class="carousel-tags-area">
+              <div id="carousel-tag-bar" class="tag-pills tag-toggle-bar" aria-label="Available tags"></div>
+              <form id="carousel-new-tag-form" class="inline-form compact">
+                <input id="carousel-new-tag-input" type="text" placeholder="New tag…" maxlength="80" />
+                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+              </form>
+            </div>
+            <div class="carousel-actions-area">
+              <button id="carousel-move-btn" class="btn btn-secondary btn-sm">Move by Tag</button>
+              <button id="carousel-delete-btn" class="btn btn-danger-outline btn-sm">Mark Delete</button>
+            </div>
+          </div>
+
+          <div id="carousel-filmstrip" class="carousel-filmstrip" aria-label="Image filmstrip"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Lightbox Overlay -->
+  <div id="fullscreen-overlay" class="fullscreen-overlay hidden" role="dialog" aria-modal="true" aria-label="Fullscreen image viewer">
+    <div class="fs-topbar">
+      <div class="fs-meta">
+        <span id="fs-counter" class="pill-badge">1 / 1</span>
+        <span id="fs-filename" class="fs-filename"></span>
+      </div>
+      <div class="fs-top-actions">
+        <div class="slideshow-inline">
+          <button id="fs-slide-toggle" class="btn btn-secondary btn-sm" title="Play / Pause Slideshow (Space)">▶ Play</button>
+          <input id="fs-slide-timer" class="timer-slider" type="range" min="1" max="30" step="1" value="4" title="Slideshow timer (seconds)" />
+          <span id="fs-slide-timer-label" class="timer-label">4s</span>
+          <button id="fs-reshuffle-btn" class="btn btn-secondary btn-sm" title="Shuffle options / Reshuffle">🔀</button>
+        </div>
+        <button id="fs-delete-btn" class="btn btn-danger-outline btn-sm" title="Mark for delete (D)">Mark Delete</button>
+        <button id="fs-move-btn" class="btn btn-secondary btn-sm" title="Move by tag (M)">Move</button>
+        <button id="fs-native-btn" class="icon-btn" title="Browser Fullscreen">⛶</button>
+        <button id="fs-close-btn" class="icon-btn" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div id="fs-stage" class="fs-stage">
+      <button id="fs-prev" class="nav-arrow prev" aria-label="Previous image">‹</button>
+      <img id="fs-img" alt="" />
+      <button id="fs-next" class="nav-arrow next" aria-label="Next image">›</button>
+    </div>
+
+    <div class="fs-bottombar">
+      <div id="fs-tag-bar" class="tag-pills tag-toggle-bar" aria-label="Available tags"></div>
+      <div class="fs-tag-picker">
+        <form id="fs-new-tag-form" class="inline-form compact">
+          <input id="fs-new-tag-input" type="text" placeholder="Create & attach tag…" maxlength="80" />
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Root Directory, Target Directory, Mobile LAN URL) -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Folder &amp; App Settings</h2>
+        <button class="icon-btn modal-close" data-close="settings-modal">✕</button>
+      </div>
+      <form id="settings-form" class="modal-body">
+        <label class="field-label">
+          <span>Root Image Directory (scanned recursively)</span>
+          <input id="input-root-dir" type="text" placeholder="e.g. C:\Users\you\Pictures" required />
+        </label>
+        <label class="field-label">
+          <span>Default Target Base Directory for "Move by Tag"</span>
+          <input id="input-target-dir" type="text" placeholder="Defaults to Root Image Directory" />
+          <small class="field-hint">Images moved by tag go into <code>&lt;target_dir&gt;/&lt;tag_name&gt;/</code>.</small>
+        </label>
+        <label class="field-label">
+          <span>Images per Page (1–500)</span>
+          <input id="input-page-size" type="number" min="1" max="500" step="1" value="48" required />
+          <small class="field-hint">Saved in SQLite and retained across sessions.</small>
+        </label>
+        <label class="field-label">
+          <span>Default View Mode</span>
+          <select id="input-default-view" class="select-input">
+            <option value="grid">Grid</option>
+            <option value="carousel">Carousel</option>
+          </select>
+        </label>
+        <label class="field-label">
+          <span>Default Sort Order</span>
+          <select id="input-default-sort" class="select-input">
+            <option value="name_asc">Name (A → Z)</option>
+            <option value="name_desc">Name (Z → A)</option>
+            <option value="date_desc">Newest first</option>
+            <option value="date_asc">Oldest first</option>
+            <option value="size_desc">Largest first</option>
+            <option value="size_asc">Smallest first</option>
+          </select>
+        </label>
+        <label class="toggle-inline">
+          <input id="input-default-recursive" type="checkbox" checked />
+          <span>Include subfolders by default</span>
+        </label>
+        <div class="settings-row-2">
+          <label class="field-label">
+            <span>Folder Display</span>
+            <select id="input-folder-view" class="select-input">
+              <option value="tree">Tree Structure</option>
+              <option value="flat">Flat List</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Sidebar Position</span>
+            <select id="input-sidebar-side" class="select-input">
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Slideshow Timer: <strong id="settings-timer-label">4s</strong></span>
+          <input id="input-slideshow-interval" type="range" min="1" max="30" step="1" value="4" />
+        </label>
+        <div class="info-box">
+          <strong>Mobile Access (same Wi-Fi):</strong>
+          <div id="mobile-lan-url" class="lan-url">http://127.0.0.1:8169</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="settings-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Apply Deletes (Trash) Modal -->
+  <div id="trash-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Marked for Delete (<span id="trash-modal-count">0</span>)</h2>
+        <button class="icon-btn modal-close" data-close="trash-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Review images marked for deletion. You can unmark individual items, move all to <code>_trash</code>, or permanently delete them from disk.</p>
+        <ul id="trash-list" class="review-list"></ul>
+      </div>
+      <div class="modal-footer wrap">
+        <button type="button" class="btn btn-secondary" data-close="trash-modal">Close</button>
+        <button type="button" id="btn-apply-trash" class="btn btn-primary">Move to _trash Folder</button>
+        <button type="button" id="btn-apply-permanent" class="btn btn-danger">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move by Tag Modal (Single or Bulk, handles multi-tag disambiguation) -->
+  <div id="move-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="move-modal-title">Move Images by Tag</h2>
+        <button class="icon-btn modal-close" data-close="move-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">
+          <span>Target Base Directory</span>
+          <input id="move-target-dir" type="text" placeholder="Base directory where <tag_name> subfolders will be created" />
+        </label>
+
+        <div id="move-bulk-filter-row" class="field-label">
+          <span>Filter which tagged images to move</span>
+          <select id="move-filter-tag" class="select-input">
+            <option value="all">All tagged images in current view</option>
+          </select>
+        </div>
+
+        <p class="muted">Each image below will move to <code>&lt;target&gt;/&lt;chosen_tag&gt;/</code>. Images with multiple tags let you pick which tag folder to use.</p>
+        <div id="move-items-list" class="review-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="move-modal">Cancel</button>
+        <button type="button" id="btn-confirm-move" class="btn btn-primary">Move Selected Files</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shuffle & Slideshow Modal -->
+  <div id="shuffle-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Shuffle &amp; Slideshow</h2>
+        <button class="icon-btn modal-close" data-close="shuffle-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-label">
+          <span>Directory Scope</span>
+          <div class="scope-options">
+            <label class="scope-card">
+              <input type="radio" name="shuffle-scope" value="all" checked />
+              <div>
+                <strong>All Directories</strong>
+                <small class="field-hint">Every folder in the library</small>
+              </div>
+            </label>
+            <label class="scope-card">
+              <input type="radio" name="shuffle-scope" value="current" />
+              <div>
+                <strong>Current Directory</strong>
+                <small id="shuffle-current-hint" class="field-hint">Currently selected folder</small>
+              </div>
+            </label>
+            <label class="scope-card">
+              <input type="radio" name="shuffle-scope" value="topic" />
+              <div>
+                <strong>Topic Directory</strong>
+                <small class="field-hint">Chosen directory + all its subfolders</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <label id="shuffle-topic-row" class="field-label hidden">
+          <span>Select Topic Directory</span>
+          <select id="shuffle-topic-select" class="select-input"></select>
+        </label>
+
+        <label class="toggle-inline">
+          <input id="chk-shuffle-enable" type="checkbox" checked />
+          <span>Shuffle image order (randomize)</span>
+        </label>
+
+        <label class="field-label">
+          <span>Slideshow Interval: <strong id="shuffle-timer-label">4s</strong></span>
+          <input id="shuffle-timer-slider" type="range" min="1" max="30" step="1" value="4" />
+        </label>
+      </div>
+      <div class="modal-footer wrap">
+        <button type="button" class="btn btn-secondary" data-close="shuffle-modal">Cancel</button>
+        <button type="button" id="btn-apply-shuffle" class="btn btn-secondary">Shuffle View</button>
+        <button type="button" id="btn-start-slide-carousel" class="btn btn-secondary">▶ Carousel Slide</button>
+        <button type="button" id="btn-start-slide-fs" class="btn btn-primary">▶ Fullscreen Slide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/api.js?v=7"></script>
+  <script src="/static/js/app.js?v=7"></script>
+</body>
+</html>

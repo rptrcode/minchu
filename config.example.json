@@ -1,0 +1,12 @@
+{
+  "root_dir": "/path/to/your/images",
+  "target_base_dir": "/path/to/your/sorted_images",
+  "page_size": 48,
+  "default_sort": "name_asc",
+  "default_view": "grid",
+  "default_recursive": true,
+  "folder_view": "tree",
+  "sidebar_side": "left",
+  "sidebar_width": 270,
+  "slideshow_interval": 4
+}

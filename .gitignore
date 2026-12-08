@@ -1,0 +1,25 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Local runtime data (SQLite DB & cached thumbnails)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Local environment & personal configs
+.env
+.env.local
+config.local.json
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
